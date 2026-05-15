@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fireboy & Watergirl - Crystal Temple</title>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.55.2/dist/phaser.min.js"></script>
+    <style>
+        body { margin:0; background:#0a0a2e; overflow:hidden; font-family:Arial; }
+        canvas { display:block; margin:20px auto; border:4px solid #ffcc00; border-radius:12px; box-shadow:0 0 30px #ff00ff; }
+        .overlay {
+            position: absolute; top: 20px; left: 50%; transform: translateX(-50%); color: white;
+            text-align:center; text-shadow: 0 0 15px #ffcc00; pointer-events:none; z-index:100;
+        }
+    </style>
+</head>
+<body>
+    <div class="overlay">
+        <h1 style="margin:0; font-size:32px; color:#ffcc00;">🔥 FIREBOY & 💧 WATERGIRL</h1>
+        <p style="margin:5px;">Level 1 • Crystal Temple Adventure</p>
+    </div>
+    <div id="game"></div>
+
+    <script>
+        window.onload = function() {
+            const config = {
+                type: Phaser.AUTO,
+                width: 900,
+                height: 600,
+                parent: 'game',
+                physics: { default: 'arcade', arcade: { gravity: { y: 980 }, debug: false } },
+                scene: { preload: preload, create: create, update: update }
+            };
+
+            const game = new Phaser.Game(config);
+
+            let fireboy, watergirl, platforms, gems, lavaPools, waterPools, doors;
+            let cursors, wasdKeys;
+            let collected = 0;
+            let totalGems = 12;
+            let gameOverText, winText, scoreText;
+
+            function preload() {
+                this.load.image('bg', 'https://labs.phaser.io/assets/skies/underwater.png');
+                this.load.image('ground', 'https://labs.phaser.io/assets/sprites/platform.png');
+            }
+
+            function create() {
+                this.add.image(450, 300, 'bg').setScale(1.5);
+
+                platforms = this.physics.add.staticGroup();
+                const platData = [
+                    [450, 580, 3], [150, 480, 1], [650, 450, 1.2],
+                    [300, 350, 1], [750, 320, 1], [100, 250, 1.1],
+                    [550, 200, 1.4], [350, 120, 1]
+                ];
+                platData.forEach(p => {
+                    let plat = platforms.create(p[0], p[1], 'ground').setScale(p[2]);
+                    plat.refreshBody();
+                    plat.setTint(0x88aaff);
+                });
+
+                fireboy = this.physics.add.sprite(120, 450, 'ground').setTint(0xff2222).setScale(0.85);
+                fireboy.setBounce(0.15);
+                fireboy.setCollideWorldBounds(true);
+                this.physics.add.collider(fireboy, platforms);
+
+                watergirl = this.physics.add.sprite(200, 450, 'ground').setTint(0x44ddff).setScale(0.85);
+                watergirl.setBounce(0.15);
+                watergirl.setCollideWorldBounds(true);
+                this.physics.add.collider(watergirl, platforms);
+
+                cursors = this.input.keyboard.createCursorKeys();
+                wasdKeys = this.input.keyboard.addKeys('W,A,S,D');
+
+                gems = this.physics.add.group({ key: 'ground', repeat: totalGems-1, setScale: {x:0.35, y:0.35} });
+                gems.children.iterate((gem,i) => {
+                    gem.setTint(0xffff44);
+                    gem.setPosition(100 + i*55 + Math.random()*30, 80 + Math.random()*220);
+                    gem.body.setBounceY(0.6);
+                });
+                this.physics.add.collider(gems, platforms);
+                this.physics.add.overlap([fireboy, watergirl], gems, collectGem, null, this);
+
+                lavaPools = this.physics.add.staticGroup();
+                lavaPools.create(380, 565, 'ground').setScale(1.1).setTint(0xff5500);
+                lavaPools.create(620, 565, 'ground').setScale(0.9).setTint(0xff8800);
+
+                waterPools = this.physics.add.staticGroup();
+                waterPools.create(480, 565, 'ground').setScale(1).setTint(0x3388ff);
+
+                this.physics.add.collider(fireboy, lavaPools, die, null, this);
+                this.physics.add.collider(watergirl, waterPools, die, null, this);
+                this.physics.add.collider(fireboy, waterPools, die, null, this);
+                this.physics.add.collider(watergirl, lavaPools, die, null, this);
+
+                doors = this.physics.add.staticGroup();
+                doors.create(820, 140, 'ground').setTint(0xff2222).setScale(0.7);
+                doors.create(860, 140, 'ground').setTint(0x44ddff).setScale(0.7);
+
+                this.physics.add.overlap(fireboy, doors.getChildren()[0], checkWin, null, this);
+                this.physics.add.overlap(watergirl, doors.getChildren()[1], checkWin, null, this);
+
+                this.add.text(20, 20, 'Collect all glowing crystals!', {fontSize: '20px', fill:'#ffcc00'});
+                scoreText = this.add.text(20, 50, 'Crystals: 0/' + totalGems, {fontSize: '18px', fill:'#ffffff'});
+
+                gameOverText = this.add.text(450, 250, '', {fontSize: '52px', fill:'#ff0000'}).setOrigin(0.5);
+                winText = this.add.text(450, 250, '', {fontSize: '48px', fill:'#00ff88'}).setOrigin(0.5);
+            }
+
+            function collectGem(player, gem) {
+                if (gem.active) {
+                    gem.destroy();
+                    collected++;
+                    scoreText.setText('Crystals: ' + collected + '/' + totalGems);
+                }
+            }
+
+            function die(player, hazard) {
+                gameOverText.setText('💥 YOU DIED 💥');
+                this.physics.pause();
+            }
+
+            function checkWin(player, door) {
+                if (collected >= totalGems) {
+                    winText.setText('🎉 LEVEL COMPLETE! 🎉\nAmazing teamwork!');
+                    this.physics.pause();
+                }
+            }
+
+            function update() {
+                if (gameOverText.text !== '' || winText.text !== '') return;
+
+                fireboy.setVelocityX(0);
+                if (cursors.left.isDown) fireboy.setVelocityX(-320);
+                if (cursors.right.isDown) fireboy.setVelocityX(320);
+                if (cursors.up.isDown && fireboy.body.touching.down) fireboy.setVelocityY(-620);
+
+                watergirl.setVelocityX(0);
+                if (wasdKeys.A.isDown) watergirl.setVelocityX(-320);
+                if (wasdKeys.D.isDown) watergirl.setVelocityX(320);
+                if (wasdKeys.W.isDown && watergirl.body.touching.down) watergirl.setVelocityY(-620);
+            }
+        };
+    </script>
+</body>
+</html>
